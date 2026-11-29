@@ -1,0 +1,227 @@
+export const topics = [
+  {
+    id: 1,
+    title: "Financial Reporting",
+    icon: "📊",
+    count: 180,
+    solved: 120,
+    accuracy: 72,
+    progress: 67,
+    lastStudied: "2h ago",
+    difficulty: "Intermediate",
+  },
+  {
+    id: 2,
+    title: "Corporate Finance",
+    icon: "🏦",
+    count: 140,
+    solved: 98,
+    accuracy: 84,
+    progress: 70,
+    lastStudied: "Yesterday",
+    difficulty: "Advanced",
+  },
+  {
+    id: 3,
+    title: "Ethics & Standards",
+    icon: "⚖️",
+    count: 96,
+    solved: 74,
+    accuracy: 77,
+    progress: 77,
+    lastStudied: "3d ago",
+    difficulty: "Foundation",
+  },
+  {
+    id: 4,
+    title: "Quantitative Methods",
+    icon: "📈",
+    count: 220,
+    solved: 132,
+    accuracy: 68,
+    progress: 60,
+    lastStudied: "5d ago",
+    difficulty: "Intermediate",
+  },
+];
+
+export const questions = [
+  {
+    id: 1,
+    topic: "Financial Reporting",
+    stem: "Which financial statement directly captures a company's operating performance over a period of time?",
+    options: [
+      "Balance Sheet",
+      "Cash Flow Statement",
+      "Income Statement",
+      "Statement of Changes in Equity",
+    ],
+    answer: "Income Statement",
+    explanation:
+      "The income statement summarizes revenues, expenses, and profit over a reporting period.",
+    concept: "Income Statement",
+    selected: "Income Statement",
+    status: "answered",
+  },
+  {
+    id: 2,
+    topic: "Financial Reporting",
+    stem: "What does a decrease in accounts receivable typically indicate for a company?",
+    options: [
+      "Lower cash collection",
+      "Improved collection efficiency",
+      "Higher credit sales",
+      "Increased bad debt reserves",
+    ],
+    answer: "Improved collection efficiency",
+    explanation:
+      "A decrease in receivables usually means the company is collecting cash faster from customers.",
+    concept: "Working capital",
+    selected: null,
+    status: "unanswered",
+  },
+  {
+    id: 3,
+    topic: "Corporate Finance",
+    stem: "A company with increasing working capital is most likely experiencing which trend?",
+    options: [
+      "Lower liquidity",
+      "Higher short-term resilience",
+      "Higher leverage",
+      "Lower profitability",
+    ],
+    answer: "Higher short-term resilience",
+    explanation:
+      "Working capital growth usually signals more short-term resources available to cover obligations.",
+    concept: "Liquidity",
+    selected: "Higher leverage",
+    status: "review",
+  },
+  {
+    id: 4,
+    topic: "Corporate Finance",
+    stem: "Which capital budgeting method explicitly accounts for the time value of money?",
+    options: [
+      "Payback period",
+      "Net present value",
+      "Accounting rate of return",
+      "Profitability index",
+    ],
+    answer: "Net present value",
+    explanation:
+      "NPV discounts cash flows and compares them against the initial investment.",
+    concept: "Investment appraisal",
+    selected: null,
+    status: "unanswered",
+  },
+  {
+    id: 5,
+    topic: "Ethics & Standards",
+    stem: "Which principle requires a professional to act in the best interest of clients and employers?",
+    options: ["Integrity", "Objectivity", "Professional competence", "Loyalty"],
+    answer: "Loyalty",
+    explanation:
+      "Loyalty emphasizes acting in good faith toward clients and employers rather than personal gain.",
+    concept: "Ethical duties",
+    selected: null,
+    status: "unanswered",
+  },
+  {
+    id: 6,
+    topic: "Ethics & Standards",
+    stem: "What is the most important action when encountering a conflict of interest?",
+    options: ["Ignore it", "Disclose it", "Delay the decision", "Delegate it"],
+    answer: "Disclose it",
+    explanation:
+      "Professionals should disclose conflicts of interest to maintain transparency and trust.",
+    concept: "Professional ethics",
+    selected: null,
+    status: "unanswered",
+  },
+  {
+    id: 7,
+    topic: "Quantitative Methods",
+    stem: "Which metric best measures a firm's ability to meet short-term obligations?",
+    options: ["Debt-to-equity", "Current ratio", "ROIC", "Gross margin"],
+    answer: "Current ratio",
+    explanation:
+      "The current ratio compares current assets to current liabilities.",
+    concept: "Ratio analysis",
+    selected: null,
+    status: "unanswered",
+  },
+  {
+    id: 8,
+    topic: "Quantitative Methods",
+    stem: "If annual cash flows are constant, which formula is used to calculate present value of a perpetuity?",
+    options: [
+      "Cash flow / discount rate",
+      "Cash flow * discount rate",
+      "Cash flow + discount rate",
+      "Cash flow - discount rate",
+    ],
+    answer: "Cash flow / discount rate",
+    explanation:
+      "A perpetuity's present value equals the periodic cash flow divided by the discount rate.",
+    concept: "Time value of money",
+    selected: null,
+    status: "unanswered",
+  },
+];
+
+export const historyAttempts = [
+  {
+    id: 104,
+    date: "Jun 24, 2026",
+    score: 31,
+    total: 40,
+    accuracy: 78,
+    duration: "24 min",
+    badge: "Strong",
+    tone: "emerald",
+  },
+  {
+    id: 103,
+    date: "Jun 19, 2026",
+    score: 25,
+    total: 40,
+    accuracy: 62,
+    duration: "31 min",
+    badge: "Needs Review",
+    tone: "amber",
+  },
+  {
+    id: 102,
+    date: "Jun 11, 2026",
+    score: 20,
+    total: 40,
+    accuracy: 50,
+    duration: "28 min",
+    badge: "Focus",
+    tone: "rose",
+  },
+];
+
+export const bookmarks = [
+  {
+    id: 1,
+    title: "Working capital formulas",
+    topic: "Financial Reporting",
+    difficulty: "Intermediate",
+    date: "Jun 25",
+  },
+  {
+    id: 2,
+    title: "Cash flow statement nuances",
+    topic: "Corporate Finance",
+    difficulty: "Advanced",
+    date: "Jun 20",
+  },
+];
+
+export const statsCards = [
+  { label: "Accuracy", value: "78%", detail: "+6% vs last week" },
+  { label: "Solved", value: "1,248", detail: "Across 14 topics" },
+  { label: "Remaining", value: "342", detail: "Target 80% mastery" },
+  { label: "Streak", value: "9 days", detail: "Keep the rhythm" },
+];

@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+SQLAlchemy
+pydantic
+python-multipart
+PyMuPDF
+alembic
+pytest
+python-dotenv
+requests

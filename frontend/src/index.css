@@ -1,0 +1,365 @@
+@tailwind base;
+@tailwind components;
+
+@layer components {
+  .ui-button {
+    background-color: var(--app-surface);
+    color: var(--app-text);
+  }
+
+  .ui-card {
+    background-color: var(--app-surface);
+  }
+}
+
+@tailwind utilities;
+
+:root {
+  --app-bg: #f4f8f7;
+  --app-bg-deep: #eaf3f1;
+  --app-surface: #ffffff;
+  --app-surface-raised: #f8fbfa;
+  --app-surface-muted: #edf4f2;
+  --app-text: #20333d;
+  --app-text-strong: #10242d;
+  --app-text-muted: #607681;
+  --app-border: #d6e3df;
+  --app-border-strong: #c3d5d0;
+  --app-accent: #079669;
+  --app-accent-strong: #087b58;
+  --app-accent-soft: rgba(7, 150, 105, 0.12);
+  --app-shadow: rgba(20, 56, 52, 0.1);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--app-text);
+  background: var(--app-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #071321;
+  --app-bg-deep: #050d18;
+  --app-surface: #0e1d2d;
+  --app-surface-raised: #13283c;
+  --app-surface-muted: #192f45;
+  --app-text: #d8e6ef;
+  --app-text-strong: #f4f9fc;
+  --app-text-muted: #9bb0bf;
+  --app-border: #29445a;
+  --app-border-strong: #3b5a70;
+  --app-accent: #4adea0;
+  --app-accent-strong: #34d391;
+  --app-accent-soft: rgba(74, 222, 160, 0.14);
+  --app-shadow: rgba(0, 0, 0, 0.34);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: radial-gradient(
+    circle at top left,
+    var(--app-bg-deep) 0%,
+    var(--app-bg) 48%,
+    var(--app-bg) 100%
+  );
+  color: var(--app-text);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+button {
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app-shell {
+  background: transparent;
+  color: var(--app-text);
+}
+
+/* Existing screens use Tailwind's slate/white utilities. These theme aliases
+   keep those screens consistent while the theme toggle changes the palette. */
+html[data-theme="light"] [class~="bg-slate-950"] {
+  background-color: var(--app-bg);
+}
+
+html[data-theme="light"] [class~="bg-slate-900"] {
+  background-color: var(--app-surface);
+}
+
+html[data-theme="light"] [class~="bg-slate-900/70"],
+html[data-theme="light"] [class~="bg-slate-900/80"],
+html[data-theme="light"] [class~="bg-slate-900/90"] {
+  background-color: color-mix(in srgb, var(--app-surface) 94%, transparent);
+}
+
+html[data-theme="light"] [class~="bg-slate-800"],
+html[data-theme="light"] [class~="bg-slate-800/70"] {
+  background-color: var(--app-surface-muted);
+}
+
+html[data-theme="light"] [class~="bg-slate-700"] {
+  background-color: #dce9e5;
+}
+
+html[data-theme="light"] [class~="bg-white/5"] {
+  background-color: rgba(16, 36, 45, 0.04);
+}
+
+html[data-theme="light"] [class~="bg-white/10"] {
+  background-color: rgba(16, 36, 45, 0.07);
+}
+
+html[data-theme="light"] [class~="bg-white/20"] {
+  background-color: rgba(16, 36, 45, 0.11);
+}
+
+html[data-theme="light"] [class~="bg-slate-200"] {
+  background-color: #d9e6e2;
+}
+
+html[data-theme="light"] [class~="text-white"] {
+  color: var(--app-text-strong);
+}
+
+html[data-theme="light"] [class~="text-slate-100"] {
+  color: #29404a;
+}
+
+html[data-theme="light"] [class~="text-slate-200"] {
+  color: #3e5661;
+}
+
+html[data-theme="light"] [class~="text-slate-300"] {
+  color: #4c6470;
+}
+
+html[data-theme="light"] [class~="text-slate-400"] {
+  color: #607681;
+}
+
+html[data-theme="light"] [class~="text-slate-500"] {
+  color: #71858e;
+}
+
+html[data-theme="light"] [class~="text-emerald-300"],
+html[data-theme="light"] [class~="text-emerald-400"] {
+  color: #087f5b;
+}
+
+html[data-theme="light"] [class~="text-emerald-200"] {
+  color: #08704f;
+}
+
+html[data-theme="light"] [class~="text-emerald-100"] {
+  color: #065f46;
+}
+
+html[data-theme="light"] [class~="text-amber-100"] {
+  color: #92400e;
+}
+
+html[data-theme="light"] [class~="text-rose-300"],
+html[data-theme="light"] [class~="text-rose-200"] {
+  color: #be123c;
+}
+
+html[data-theme="light"] [class~="text-amber-300"],
+html[data-theme="light"] [class~="text-amber-200"] {
+  color: #a16207;
+}
+
+html[data-theme="light"] [class~="text-sky-300"],
+html[data-theme="light"] [class~="text-sky-200"] {
+  color: #0369a1;
+}
+
+html[data-theme="light"] [class~="text-violet-300"] {
+  color: #6d28d9;
+}
+
+html[data-theme="light"] [class~="border-white/5"] {
+  border-color: rgba(16, 36, 45, 0.08);
+}
+
+html[data-theme="light"] [class~="border-white/10"] {
+  border-color: rgba(16, 36, 45, 0.13);
+}
+
+html[data-theme="light"] [class~="border-white/20"] {
+  border-color: rgba(16, 36, 45, 0.2);
+}
+
+html[data-theme="light"] [class~="border-slate-200"] {
+  border-color: var(--app-border);
+}
+
+html[data-theme="light"] [class~="border-slate-300"] {
+  border-color: var(--app-border-strong);
+}
+
+html[data-theme="light"] [class~="shadow-black/20"] {
+  --tw-shadow-color: var(--app-shadow);
+}
+
+/* White is useful on the emerald hero and primary actions even in light mode. */
+html[data-theme="light"] [class~="bg-emerald-500"][class~="text-white"],
+html[data-theme="light"] [class~="bg-emerald-600"][class~="text-white"],
+html[data-theme="light"] [class~="bg-gradient-to-br"][class~="text-white"] {
+  color: #ffffff;
+}
+
+html[data-theme="light"] [class~="bg-gradient-to-br"] [class~="text-emerald-100"] {
+  color: #d1fae5;
+}
+
+html[data-theme="dark"] [class~="bg-slate-950"] {
+  background-color: var(--app-bg-deep);
+}
+
+html[data-theme="dark"] [class~="bg-slate-900"] {
+  background-color: var(--app-surface);
+}
+
+html[data-theme="dark"] [class~="bg-slate-900/70"] {
+  background-color: rgba(14, 29, 45, 0.9);
+}
+
+html[data-theme="dark"] [class~="bg-slate-900/80"] {
+  background-color: rgba(11, 25, 40, 0.94);
+}
+
+html[data-theme="dark"] [class~="bg-slate-900/90"] {
+  background-color: rgba(11, 25, 40, 0.97);
+}
+
+html[data-theme="dark"] [class~="bg-slate-800"],
+html[data-theme="dark"] [class~="bg-slate-800/70"] {
+  background-color: var(--app-surface-raised);
+}
+
+html[data-theme="dark"] [class~="bg-slate-700"] {
+  background-color: #29465d;
+}
+
+html[data-theme="dark"] [class~="bg-slate-200"] {
+  background-color: #29465d;
+}
+
+html[data-theme="dark"] [class~="bg-white/5"] {
+  background-color: rgba(220, 240, 250, 0.07);
+}
+
+html[data-theme="dark"] [class~="bg-white/10"] {
+  background-color: rgba(220, 240, 250, 0.11);
+}
+
+html[data-theme="dark"] [class~="bg-white/20"] {
+  background-color: rgba(220, 240, 250, 0.17);
+}
+
+html[data-theme="dark"] [class~="text-white"] {
+  color: var(--app-text-strong);
+}
+
+html[data-theme="dark"] [class~="text-slate-100"] {
+  color: #e6f1f7;
+}
+
+html[data-theme="dark"] [class~="text-slate-200"] {
+  color: #d4e4ed;
+}
+
+html[data-theme="dark"] [class~="text-slate-300"] {
+  color: #c0d2de;
+}
+
+html[data-theme="dark"] [class~="text-slate-400"] {
+  color: #a2b6c4;
+}
+
+html[data-theme="dark"] [class~="text-slate-500"] {
+  color: #849baa;
+}
+
+html[data-theme="dark"] [class~="border-white/5"] {
+  border-color: rgba(177, 216, 236, 0.12);
+}
+
+html[data-theme="dark"] [class~="border-white/10"] {
+  border-color: rgba(177, 216, 236, 0.2);
+}
+
+html[data-theme="dark"] [class~="border-white/20"] {
+  border-color: rgba(177, 216, 236, 0.3);
+}
+
+html[data-theme="dark"] [class~="border-slate-200"] {
+  border-color: var(--app-border);
+}
+
+html[data-theme="dark"] [class~="border-slate-300"] {
+  border-color: var(--app-border-strong);
+}
+
+html[data-theme="dark"] [class~="text-gray-300"],
+html[data-theme="dark"] [class~="text-gray-600"] {
+  color: #c0d2de;
+}
+
+html[data-theme="dark"] [class~="bg-gray-700"] {
+  background-color: var(--app-surface-raised);
+}
+
+html[data-theme="dark"] [class~="bg-gray-800"] {
+  background-color: var(--app-surface);
+}
+
+html[data-theme="dark"] [class~="bg-gray-100"] {
+  background-color: var(--app-surface-muted);
+}
+
+html[data-theme="light"] [class~="hover:text-white"]:hover {
+  color: var(--app-text-strong);
+}
+
+html[data-theme="dark"] [class~="hover:text-white"]:hover {
+  color: var(--app-text-strong);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 3px;
+}
+
+/* Cards that do not supply a page-specific background use the dark surface. */
+html[data-theme="dark"] .ui-card[class~="bg-white"]:not([class~="bg-slate-900"]):not([class~="bg-slate-900/70"]):not([class~="bg-slate-900/80"]):not([class~="bg-slate-900/90"]) {
+  background-color: var(--app-surface);
+}
