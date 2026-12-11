@@ -1,9 +1,12 @@
+import hashlib
+
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Form
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.services.import_service import ImportService
+from app.services.import_service import ImportService, MAX_PDF_BYTES
 from app.repositories.question_repo import QuestionRepository
 from app.schemas.schemas import ImportResult, ApiResponse
+from app.models.models import Question
 
 router = APIRouter(prefix="/api")
 
@@ -14,11 +17,22 @@ async def import_pdf(
     approve: bool = Form(True),
     db: Session = Depends(get_db),
 ):
-    if not file.filename.lower().endswith(".pdf"):
+    filename = file.filename or ""
+    if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF uploads are supported")
-    content = await file.read()
+    content = await file.read(MAX_PDF_BYTES + 1)
+    if len(content) > MAX_PDF_BYTES:
+        raise HTTPException(status_code=400, detail=f"PDF files must be {MAX_PDF_BYTES // (1024 * 1024)} MB or smaller")
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="The uploaded file is not a valid PDF")
+    source_hash = hashlib.sha256(content).hexdigest()
+    if db.query(Question.id).filter(Question.source_hash == source_hash).first():
+        raise HTTPException(status_code=409, detail="This PDF has already been imported.")
     svc = ImportService(uploads_dir="./uploads")
-    result = svc.import_pdf_bytes(file.filename, content, topic)
+    try:
+        result = svc.import_pdf_bytes(filename, content, topic)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc) or "The PDF could not be parsed") from exc
     # result contains 'items' list with parsed questions
     repo = QuestionRepository(db)
     count = 0

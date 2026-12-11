@@ -40,14 +40,14 @@ export default function ImportPage() {
         <div>
           <p className="text-sm text-emerald-300">Import workspace</p>
           <h2 className="mt-2 text-2xl font-semibold">Bring PDF questions into your learning flow</h2>
-          <p className="mt-2 text-sm text-slate-400">Imported questions are stored as pending until they are reviewed and approved.</p>
+          <p className="mt-2 text-sm text-slate-400">Valid imported questions are approved automatically and available for quizzes immediately.</p>
         </div>
       </Card>
 
       {error ? <ErrorState message={error} /> : null}
       {result ? (
         <Card className="border-emerald-500/20 bg-emerald-500/10 text-emerald-100">
-          <div className="flex items-center gap-2"><CheckCircle2 size={18} /><span>{result.questions_imported} questions imported; {result.approved_questions} are ready for quizzes.</span></div>
+          <div className="flex items-center gap-2"><CheckCircle2 size={18} /><span>{result.questions_imported} questions imported; {result.approved_questions} approved and ready for quizzes.</span></div>
         </Card>
       ) : null}
 
@@ -71,7 +71,7 @@ export default function ImportPage() {
         <Card className="border-white/10 bg-slate-900/70 text-slate-100">
           <div className="flex items-center gap-3"><FileText className="text-emerald-300" /><div><p className="font-semibold text-white">Import settings</p><p className="text-sm text-slate-400">Questions are added to your general question bank.</p></div></div>
           <div className="mt-6 rounded-2xl border border-white/10 bg-slate-800/70 p-4 text-sm text-slate-300">Use the practice categories to work through attempted, unattempted, incorrect, or unattempted and incorrect questions.</div>
-          <p className="mt-6 text-sm text-slate-400">New questions will need approval before they appear in quizzes.</p>
+          <p className="mt-6 text-sm text-slate-400">Auto-approval is enabled, so valid new questions appear in quizzes as soon as import finishes.</p>
         </Card>
       </div>
     </div>

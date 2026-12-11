@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/AsyncState";
 import MetricCard from "../components/MetricCard";
 import { Button, Card } from "../components/ui";
-import { fetchStatistics, type QuizCategory, type Statistics } from "../utils/api";
+import { fetchAttempts, fetchStatistics, type QuizAttempt, type QuizCategory, type Statistics } from "../utils/api";
 import { notify } from "../utils/toast";
 
 const categoryShortcuts: Array<{ value: QuizCategory; label: string; description: string }> = [
@@ -20,17 +20,63 @@ const categoryShortcuts: Array<{ value: QuizCategory; label: string; description
   { value: "unattempted_or_incorrect", label: "Unattempted or incorrect", description: "Needs another look" },
 ];
 
+type StudyDay = {
+  key: string;
+  label: string;
+  attempts: number;
+  questions: number;
+};
+
+function dateKey(date: Date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
+    .join("-");
+}
+
+function buildStudyRhythm(attempts: QuizAttempt[]): StudyDay[] {
+  const today = new Date();
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setHours(0, 0, 0, 0);
+    date.setDate(today.getDate() - (6 - index));
+    const key = dateKey(date);
+    const dayAttempts = attempts.filter((attempt) => {
+      const createdAt = new Date(attempt.created_at);
+      return !Number.isNaN(createdAt.getTime()) && dateKey(createdAt) === key;
+    });
+    return {
+      key,
+      label: date.toLocaleDateString(undefined, { weekday: "short" }),
+      attempts: dayAttempts.length,
+      questions: dayAttempts.reduce((total, attempt) => total + (attempt.total_questions || 0), 0),
+    };
+  });
+}
+
 export default function DashboardPage() {
   const nav = useNavigate();
   const [stats, setStats] = useState<Statistics | null>(null);
+  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
 
-  const loadStats = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
     setStatsLoading(true);
     setStatsError(null);
+    setActivityError(null);
     try {
-      setStats(await fetchStatistics());
+      const [statsResult, attemptsResult] = await Promise.allSettled([
+        fetchStatistics(),
+        fetchAttempts(),
+      ]);
+      if (statsResult.status === "rejected") throw statsResult.reason;
+      setStats(statsResult.value);
+      if (attemptsResult.status === "fulfilled") {
+        setAttempts(attemptsResult.value.items);
+      } else {
+        setActivityError("Recent activity could not be loaded.");
+      }
     } catch (err) {
       setStatsError(err instanceof Error ? err.message : "Dashboard statistics could not be loaded.");
     } finally {
@@ -39,8 +85,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    void loadStats();
-  }, [loadStats]);
+    void loadDashboard();
+  }, [loadDashboard]);
 
   const startRandomQuiz = () => {
     nav("/quiz/setup", {
@@ -48,8 +94,12 @@ export default function DashboardPage() {
         quizTitle: "Random practice quiz",
       },
     });
-    notify("Random quiz requested", "info");
+    notify("Choose your quiz settings to begin.", "info");
   };
+
+  const studyRhythm = buildStudyRhythm(attempts);
+  const maxDailyAttempts = Math.max(1, ...studyRhythm.map((day) => day.attempts));
+  const totalRecentAttempts = studyRhythm.reduce((total, day) => total + day.attempts, 0);
 
   return (
     <div className="space-y-8">
@@ -64,21 +114,21 @@ export default function DashboardPage() {
               <Sparkles size={16} /> Premium prep experience
             </div>
             <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Turn every study session into measurable momentum.
+              Build a steady practice habit from your approved question bank.
             </h2>
             <p className="mt-4 text-base text-emerald-50/90">
-              You are now navigating a complete edtech platform experience with
-              richer learning states, analytics, and guided review.
+              Review your progress, focus on the questions that need attention,
+              and start your next practice session from one place.
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5 backdrop-blur">
             <div className="flex items-center gap-3 text-emerald-100">
               <Target size={18} />
-              <span className="text-sm">Next milestone</span>
+              <span className="text-sm">Current accuracy</span>
             </div>
-            <p className="mt-4 text-3xl font-semibold">82%</p>
+            <p className="mt-4 text-3xl font-semibold">{stats ? String(Math.round(stats.accuracy_percent)) + "%" : "—"}</p>
             <p className="mt-2 text-sm text-emerald-100/80">
-              Goal completion this week
+              Across submitted answers
             </p>
           </div>
         </div>
@@ -86,7 +136,7 @@ export default function DashboardPage() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {statsLoading ? <div className="md:col-span-2 xl:col-span-4"><LoadingState message="Loading your progress…" /></div> : null}
-        {!statsLoading && statsError ? <div className="md:col-span-2 xl:col-span-4"><ErrorState message={statsError} onRetry={() => void loadStats()} /></div> : null}
+        {!statsLoading && statsError ? <div className="md:col-span-2 xl:col-span-4"><ErrorState message={statsError} onRetry={() => void loadDashboard()} /></div> : null}
         {!statsLoading && !statsError && stats ? [
           { label: "Accuracy", value: `${Math.round(stats.accuracy_percent)}%`, detail: `${stats.total_attempts} attempts` },
           { label: "Approved", value: String(stats.approved_questions), detail: `${stats.questions_seen} seen` },
@@ -105,7 +155,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap gap-3">
               <Button
                 onClick={() =>
-                  void loadStats()
+                  void loadDashboard()
                 }
                 className="border-white/10 bg-white/5 text-slate-200"
               >
@@ -141,19 +191,27 @@ export default function DashboardPage() {
           </div>
           <h3 className="mt-4 text-xl font-semibold">This week</h3>
           <div className="mt-6 space-y-4">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
-              (day, index) => (
-                <div key={day} className="flex items-center gap-3">
-                  <span className="w-12 text-sm text-slate-400">{day}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{ width: `${45 + index * 7}%` }}
-                    />
-                  </div>
+            {studyRhythm.map((day) => (
+              <div key={day.key} className="flex items-center gap-3">
+                <span className="w-12 text-sm text-slate-400">{day.label}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-emerald-500"
+                    style={{ width: String((day.attempts / maxDailyAttempts) * 100) + "%" }}
+                  />
                 </div>
-              ),
-            )}
+                <span className="w-6 text-right text-xs text-slate-400" title={String(day.questions) + " questions"}>
+                  {day.attempts}
+                </span>
+              </div>
+            ))}
+            <p className="text-xs text-slate-500">
+              {activityError
+                ? activityError
+                : totalRecentAttempts
+                  ? String(totalRecentAttempts) + " quiz" + (totalRecentAttempts === 1 ? "" : "zes") + " in the last 7 days"
+                  : "No quiz attempts in the last 7 days"}
+            </p>
           </div>
           <Button onClick={() => nav("/statistics")} className="mt-6 w-full border-white/10 bg-emerald-500/15 text-emerald-300">
             View detailed analytics <ArrowRight size={14} className="ml-2" />

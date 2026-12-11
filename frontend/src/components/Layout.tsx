@@ -14,8 +14,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { notify } from "../utils/toast";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 type Theme = "light" | "dark";
 
@@ -45,7 +44,9 @@ const navItems = [
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const darkMode = theme === "dark";
   const [toasts, setToasts] = useState<
     Array<{ id: number; message: string; tone: string }>
@@ -76,10 +77,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       window.removeEventListener("app:toast", handler as EventListener);
   }, []);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  const isActiveRoute = (path: string) =>
+    path === "/"
+      ? location.pathname === "/" || location.pathname === "/dashboard"
+      : location.pathname === path || location.pathname.startsWith(path + "/");
+
   return (
     <div className="app-shell min-h-screen transition-colors">
       <div className="flex min-h-screen flex-col lg:flex-row">
-        <aside className="w-full border-b border-white/10 bg-slate-900/80 p-4 backdrop-blur lg:w-72 lg:border-b-0 lg:border-r lg:p-6">
+        <aside className={(mobileNavOpen ? "block" : "hidden") + " w-full border-b border-white/10 bg-slate-900/80 p-4 backdrop-blur lg:block lg:w-72 lg:border-b-0 lg:border-r lg:p-6"}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
@@ -100,13 +110,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           <nav className="mt-8 space-y-2">
             {navItems.map(({ to, label, icon: Icon }) => {
-              const active =
-                location.pathname === to ||
-                (to !== "/" && location.pathname.startsWith(to));
+              const active = isActiveRoute(to);
               return (
                 <Link
                   key={to}
                   to={to}
+                  onClick={() => setMobileNavOpen(false)}
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${active ? "bg-emerald-500/15 text-emerald-300" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
                 >
                   <Icon size={16} />
@@ -122,13 +131,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span className="text-sm font-medium">Study Sprint</span>
             </div>
             <p className="mt-2 text-sm text-slate-300">
-              You are 18 minutes away from your next milestone.
+              Start a focused quiz whenever you are ready.
             </p>
             <button
+              type="button"
               className="mt-4 rounded-full bg-emerald-500 px-3 py-2 text-sm font-semibold text-white"
-              onClick={() => notify("Your study streak is intact.", "success")}
+              onClick={() => navigate("/quiz/setup")}
             >
-              Continue
+              Start a quiz
             </button>
           </div>
         </aside>
@@ -137,7 +147,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <header className="border-b border-white/10 bg-slate-900/70 px-4 py-4 backdrop-blur sm:px-6 lg:px-8">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <button className="rounded-full border border-white/10 p-2 text-slate-300 lg:hidden">
+                <button
+                  type="button"
+                  className="rounded-full border border-white/10 p-2 text-slate-300 lg:hidden"
+                  onClick={() => setMobileNavOpen((open) => !open)}
+                  aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+                  aria-expanded={mobileNavOpen}
+                >
                   <Menu size={16} />
                 </button>
                 <div>
@@ -147,17 +163,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <h1 className="text-lg font-semibold">
                     {navItems.find(
                       (item) =>
-                        location.pathname === item.to ||
-                        (item.to !== "/" &&
-                          location.pathname.startsWith(item.to)),
+                        isActiveRoute(item.to),
                     )?.label || "Dashboard"}
                   </h1>
                 </div>
               </div>
-              <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300">
+              <Link
+                to="/questions"
+                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300 transition hover:border-emerald-400/50 hover:text-white"
+                aria-label="Search questions"
+              >
                 <Search size={14} />
-                <span>Search lessons</span>
-              </div>
+                <span>Search questions</span>
+              </Link>
             </div>
           </header>
 

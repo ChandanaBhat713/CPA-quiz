@@ -14,6 +14,7 @@ from app.api.statistics import get_statistics
 from app.database import Base
 from app.models.models import Question, QuizAttempt
 from app.repositories.question_repo import QuestionRepository
+from app.services.import_service import ImportService
 
 
 @pytest.fixture()
@@ -115,6 +116,33 @@ def test_import_endpoint_rejects_non_pdf(db):
     assert exc_info.value.status_code == 400
 
 
+def test_import_endpoint_rejects_invalid_pdf_content(db):
+    upload = UploadFile(filename="fake.pdf", file=io.BytesIO(b"not a pdf"))
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(import_pdf(file=upload, topic="F1", db=db))
+
+    assert exc_info.value.status_code == 400
+
+
+def test_upload_path_is_generated_inside_upload_directory(tmp_path):
+    service = ImportService(str(tmp_path))
+
+    destination = service._safe_upload_path("..\\..\\outside.pdf")
+
+    assert destination.parent == tmp_path.resolve()
+    assert destination.name.endswith("-outside.pdf")
+
+
+def test_malformed_pdf_is_removed_after_parse_failure(tmp_path):
+    service = ImportService(str(tmp_path))
+
+    with pytest.raises(ValueError):
+        service.import_pdf_bytes("malformed.pdf", b"%PDF-1.7\nnot a real pdf", "F1")
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_import_endpoint_approves_valid_questions_for_immediate_quizzing(db):
     sample = (
         Path(__file__).parent.parent
@@ -130,3 +158,10 @@ def test_import_endpoint_approves_valid_questions_for_immediate_quizzing(db):
     assert result["questions_imported"] > 0
     assert result["approved_questions"] == result["questions_imported"]
     assert db.query(Question).filter(Question.parse_status == "approved").count() == result["questions_imported"]
+
+    duplicate_upload = UploadFile(filename=sample.name, file=io.BytesIO(sample.read_bytes()))
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(import_pdf(file=duplicate_upload, topic="F1", approve=True, db=db))
+
+    assert exc_info.value.status_code == 409
+    assert db.query(Question).count() == result["questions_imported"]
