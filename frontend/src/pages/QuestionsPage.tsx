@@ -1,4 +1,4 @@
-import { ListChecks, Play, Search, X } from "lucide-react";
+import { ListChecks, Play, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -7,10 +7,12 @@ import { Button, Card } from "../components/ui";
 import {
   fetchQuestions,
   fetchQuestion,
+  deleteQuestion,
   type QuestionListItem,
   type QuestionSearchMatch,
   type QuizCategory,
 } from "../utils/api";
+import { notify } from "../utils/toast";
 
 const categoryOptions: Array<{ value: QuizCategory; label: string }> = [
   { value: "all", label: "All" },
@@ -36,6 +38,7 @@ export default function QuestionsPage() {
   const [matchType, setMatchType] = useState<QuestionSearchMatch>("none");
   const [loading, setLoading] = useState(true);
   const [startingQuiz, setStartingQuiz] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -140,6 +143,40 @@ export default function QuestionsPage() {
     }
   };
 
+  const deleteSelected = async () => {
+    const selectedIds = Array.from(selectedQuestionIds);
+    if (!selectedIds.length || deleting) return;
+
+    const questionLabel = `${selectedIds.length} question${selectedIds.length === 1 ? "" : "s"}`;
+    if (!window.confirm(`Delete ${questionLabel}? This cannot be undone.`)) return;
+
+    setDeleting(true);
+    setSelectionError(null);
+    const results = await Promise.allSettled(selectedIds.map((questionId) => deleteQuestion(questionId)));
+    const deletedIds = selectedIds.filter((_, index) => results[index].status === "fulfilled");
+    const failedCount = results.length - deletedIds.length;
+
+    setSelectedQuestionIds((previous) => {
+      const next = new Set(previous);
+      deletedIds.forEach((questionId) => next.delete(questionId));
+      return next;
+    });
+
+    if (failedCount) {
+      setSelectionError(
+        `${deletedIds.length} question${deletedIds.length === 1 ? "" : "s"} deleted, but ${failedCount} could not be deleted.`,
+      );
+    } else {
+      notify(`${questionLabel} deleted`, "success");
+    }
+
+    try {
+      await loadQuestions();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) return <LoadingState message="Loading your questions…" />;
   if (error) return <ErrorState message={error} onRetry={() => void loadQuestions()} />;
 
@@ -214,7 +251,7 @@ export default function QuestionsPage() {
                 {totalQuestions} {matchType === "similarity" ? "closest matches" : "questions"}
               </h3>
               {selectedQuestionIds.size ? (
-                <p className="mt-1 text-sm text-emerald-300">{selectedQuestionIds.size} selected for practice</p>
+                <p className="mt-1 text-sm text-emerald-300">{selectedQuestionIds.size} selected</p>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -227,11 +264,19 @@ export default function QuestionsPage() {
               </Button>
               <Button
                 onClick={() => void attemptSelected()}
-                disabled={!selectedQuestionIds.size || startingQuiz}
+                disabled={!selectedQuestionIds.size || startingQuiz || deleting}
                 className="border-emerald-500/30 bg-emerald-500 text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Play size={15} className="mr-2" />
                 {startingQuiz ? "Opening quiz…" : `Attempt selected${selectedQuestionIds.size ? ` (${selectedQuestionIds.size})` : ""}`}
+              </Button>
+              <Button
+                onClick={() => void deleteSelected()}
+                disabled={!selectedQuestionIds.size || deleting || startingQuiz}
+                className="border-rose-500/30 bg-rose-500/15 text-rose-200 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 size={15} className="mr-2" />
+                {deleting ? "Deleting…" : `Delete selected${selectedQuestionIds.size ? ` (${selectedQuestionIds.size})` : ""}`}
               </Button>
               <Button
                 onClick={() => navigate("/quiz/setup", { state: { quizTitle: `${categoryOptions.find((option) => option.value === category)?.label} questions`, category } })}

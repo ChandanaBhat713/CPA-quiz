@@ -257,6 +257,10 @@ class QuestionRepository:
         q = self.get_question(question_id)
         if not q:
             return False
+        # These tables do not have ORM relationships with Question, so remove
+        # their rows explicitly before deleting the question itself.
+        self.db.query(Bookmark).filter(Bookmark.question_id == question_id).delete(synchronize_session=False)
+        self.db.query(QuestionStat).filter(QuestionStat.question_id == question_id).delete(synchronize_session=False)
         self.db.delete(q)
         self.db.commit()
         return True

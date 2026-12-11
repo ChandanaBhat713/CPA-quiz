@@ -42,6 +42,8 @@ def test_option_extraction():
     opts = oe.extract_options()
     labels = [o['option_label'] for o in opts]
     assert labels == ['A', 'B', 'C', 'D']
+    assert opts[-1]['option_text'] == 'The net income is $400.'
+    assert all('Explanation' not in option['option_text'] for option in opts)
 
 def test_explanation_extractor():
     ee = ExplanationExtractor(SAMPLE_TEXT)

@@ -1,6 +1,6 @@
 import re
 
-EXPL_RE = re.compile(r"Explanation", re.IGNORECASE)
+EXPL_RE = re.compile(r"(?im)^\s*Explanation\s*:?\s*(?:\r?\n|$)")
 QUESTION_RE = re.compile(r"QUESTION\s*\d+", re.IGNORECASE)
 
 class ExplanationExtractor:

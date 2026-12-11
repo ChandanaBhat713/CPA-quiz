@@ -187,6 +187,10 @@ export function fetchQuestion(questionId: number): Promise<QuizQuestionPayload> 
   return request(`/api/questions/${questionId}`);
 }
 
+export function deleteQuestion(questionId: number): Promise<{ detail: string }> {
+  return request(`/api/admin/question/${questionId}`, { method: "DELETE" });
+}
+
 export function fetchStatistics(): Promise<Statistics> {
   return request("/api/statistics");
 }
