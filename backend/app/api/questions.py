@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 from typing import Literal
 from app.database import get_db
 from app.repositories.question_repo import QuestionRepository
+from app.auth import get_current_user
+from app.models.models import User
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(get_current_user)])
 
 QuestionCategory = Literal["all", "attempted", "unattempted", "incorrect", "unattempted_or_incorrect"]
 
@@ -16,14 +18,16 @@ def list_questions(
     page: int = 1,
     per_page: int = 20,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     repo = QuestionRepository(db)
+    user_id = getattr(current_user, "id", None)
     page = max(1, page)
     per_page = min(100, max(1, per_page))
     if search and search.strip():
-        items, total, match_type = repo.search_questions_page(search, category, page, per_page)
+        items, total, match_type = repo.search_questions_page(search, category, page, per_page, user_id=user_id)
     else:
-        items, total = repo.list_questions_by_category_page(category, page, per_page)
+        items, total = repo.list_questions_by_category_page(category, page, per_page, user_id=user_id)
         match_type = "none"
     total_pages = max(1, (total + per_page - 1) // per_page)
     page = min(page, total_pages)

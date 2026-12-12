@@ -1,12 +1,13 @@
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
-from app.api import admin, bookmarks, import_pdf, questions, quiz as quiz_api, statistics
+from app.api import admin, auth, bookmarks, import_pdf, questions, quiz as quiz_api, statistics
+from app.auth import get_current_user
 from app.database import Base, engine
 
 
@@ -40,6 +41,7 @@ app.add_middleware(
 )
 
 app.include_router(import_pdf.router)
+app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(quiz_api.router)
 app.include_router(bookmarks.router)
@@ -48,7 +50,7 @@ app.include_router(questions.router)
 
 
 @app.get("/api/topics")
-def get_topics():
+def get_topics(_user=Depends(get_current_user)):
     from sqlalchemy import func
 
     from app.models.models import Question

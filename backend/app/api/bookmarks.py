@@ -3,26 +3,29 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.repositories.question_repo import QuestionRepository
 from app.services.topic_catalog import topic_name_for_code
+from app.auth import get_current_user
+from app.models.models import User
 from pydantic import BaseModel
 
-router = APIRouter(prefix="/api/bookmarks")
+router = APIRouter(prefix="/api/bookmarks", dependencies=[Depends(get_current_user)])
 
 class BookmarkCreate(BaseModel):
     question_id: int
 
 @router.post("", status_code=201)
-def create_bookmark(payload: BookmarkCreate, db: Session = Depends(get_db)):
+def create_bookmark(payload: BookmarkCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuestionRepository(db)
+    user_id = getattr(current_user, "id", None)
     q = repo.get_question(payload.question_id)
     if not q:
         raise HTTPException(status_code=404, detail="Question not found")
-    b = repo.create_bookmark(payload.question_id)
+    b = repo.create_bookmark(payload.question_id, user_id=user_id)
     return {"id": b.id, "question_id": b.question_id}
 
 @router.get("")
-def list_bookmarks(page: int = 1, per_page: int = 20, q: str | None = None, db: Session = Depends(get_db)):
+def list_bookmarks(page: int = 1, per_page: int = 20, q: str | None = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuestionRepository(db)
-    bookmarks, total = repo.list_bookmarks_paginated(page=page, per_page=per_page, q=q)
+    bookmarks, total = repo.list_bookmarks_paginated(page=page, per_page=per_page, q=q, user_id=getattr(current_user, "id", None))
     results = []
     for b in bookmarks:
         qobj = repo.get_question(b.question_id)
@@ -54,9 +57,9 @@ def list_bookmarks(page: int = 1, per_page: int = 20, q: str | None = None, db: 
     }
 
 @router.delete("/{id}")
-def delete_bookmark(id: int, db: Session = Depends(get_db)):
+def delete_bookmark(id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuestionRepository(db)
-    ok = repo.delete_bookmark(id)
+    ok = repo.delete_bookmark(id, user_id=getattr(current_user, "id", None))
     if not ok:
         raise HTTPException(status_code=404, detail="Bookmark not found")
     return {"detail": "deleted"}

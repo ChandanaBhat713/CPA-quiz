@@ -16,6 +16,7 @@ class ImportValidator:
         q = dict(item)
         qtext = (q.get("question_text") or "").strip()
         opts = q.get("options") or []
+        errors = []
         # normalize option labels
         new_opts = []
         for o in opts:
@@ -27,6 +28,10 @@ class ImportValidator:
 
         if not qtext or len(new_opts) < 2:
             q["parse_status"] = "invalid"
+            if not qtext:
+                errors.append("Question text is missing.")
+            if len(new_opts) < 2:
+                errors.append("At least two answer options are required.")
         else:
             # leave as pending for human review; can be auto-approved later if high confidence
             q["parse_status"] = q.get("parse_status") or "pending"
@@ -52,6 +57,7 @@ class ImportValidator:
                 corr = m2.group(1).upper()
 
         q["correct_option"] = corr
+        q["parse_error"] = "; ".join(errors) if errors else None
 
         return q
 

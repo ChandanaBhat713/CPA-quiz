@@ -14,8 +14,11 @@ pip install -r requirements.txt
 
 ```powershell
 alembic upgrade head
+python scripts/create_admin.py --username admin
 uvicorn app.main:app --reload --port 8000
 ```
+
+If no password is supplied, `create_admin.py` generates a strong one and prints it once. New accounts can be created from the frontend signup page and always start with the Student role. Sign in as an administrator and open Manage users to promote an account to Teacher.
 
 3. Open http://localhost:8000/docs for the OpenAPI UI.
 
@@ -37,4 +40,6 @@ The script activates the backend virtual environment, applies database migration
 
 The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:8000` by default. Set `VITE_API_URL` in `frontend/.env` when the backend is hosted elsewhere. Set explicit `CORS_ORIGINS` and `APP_ENV=production` in production; wildcard CORS is rejected there.
 
-The PDF import pipeline is heuristic-based. Imported questions remain pending until an administrator reviews and approves them.
+The PDF import pipeline is heuristic-based. Valid imported questions are auto-approved, and importing the exact same PDF content twice is rejected using its SHA-256 source hash.
+
+Learning data is scoped to the signed-in user. Teachers and administrators can review import history and invalid extracted questions from the Import PDF page. Password reset and email-verification tokens are returned only in development for local testing; connect an email provider before enabling those flows in production, where the API intentionally returns generic responses.

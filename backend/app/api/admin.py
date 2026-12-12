@@ -7,8 +7,9 @@ from app.schemas.schemas import ApiResponse
 import os
 from typing import Optional
 from fastapi import Query
+from app.auth import require_admin
 
-router = APIRouter(prefix="/api/admin")
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
 
 @router.get("/imports")
 def list_imports(db: Session = Depends(get_db)):

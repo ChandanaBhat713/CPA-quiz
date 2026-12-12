@@ -3,7 +3,7 @@ from difflib import SequenceMatcher
 from sqlalchemy.orm import Session
 from app.models.models import Question, Option
 from typing import List
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from typing import Dict, Any
 from app.models.models import QuizAttempt, QuestionStat, Bookmark
 from sqlalchemy import select
@@ -43,17 +43,26 @@ class QuestionRepository:
         self.db.refresh(q)
         return q
 
-    def list_unseen_by_topic(self, topic_code: str, limit: int):
+    def list_unseen_by_topic(self, topic_code: str, limit: int, user_id: int | None = None):
         return (
             self.db.query(Question)
-            .filter(Question.topic_code == topic_code, Question.parse_status == "approved", Question.seen == 0)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
+            .filter(
+                Question.topic_code == topic_code,
+                Question.parse_status == "approved",
+                func.coalesce(QuestionStat.times_seen, 0) == 0,
+            )
             .order_by(func.random())
             .limit(limit)
             .all()
         )
 
-    def list_questions_by_category(self, category: str = "all") -> List[Dict[str, Any]]:
-        items, _ = self.list_questions_by_category_page(category, page=1, per_page=1_000_000)
+    @staticmethod
+    def _stats_join(user_id: int | None):
+        return and_(Question.id == QuestionStat.question_id, QuestionStat.user_id == user_id)
+
+    def list_questions_by_category(self, category: str = "all", user_id: int | None = None) -> List[Dict[str, Any]]:
+        items, _ = self.list_questions_by_category_page(category, page=1, per_page=1_000_000, user_id=user_id)
         return items
 
     def list_questions_by_category_page(
@@ -61,10 +70,11 @@ class QuestionRepository:
         category: str = "all",
         page: int = 1,
         per_page: int = 20,
+        user_id: int | None = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         query = (
             self.db.query(Question, QuestionStat)
-            .outerjoin(QuestionStat, Question.id == QuestionStat.question_id)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
             .filter(Question.parse_status == "approved")
         )
         filtered = self._filter_question_category(query, category)
@@ -79,12 +89,13 @@ class QuestionRepository:
         )
         return self._question_items(rows), total
 
-    def search_questions(self, search: str, category: str = "all") -> Tuple[List[Dict[str, Any]], str]:
+    def search_questions(self, search: str, category: str = "all", user_id: int | None = None) -> Tuple[List[Dict[str, Any]], str]:
         items, _, match_type = self.search_questions_page(
             search,
             category,
             page=1,
             per_page=1_000_000,
+            user_id=user_id,
         )
         return items, match_type
 
@@ -94,6 +105,7 @@ class QuestionRepository:
         category: str = "all",
         page: int = 1,
         per_page: int = 20,
+        user_id: int | None = None,
     ) -> Tuple[List[Dict[str, Any]], int, str]:
         """Search approved questions by words, then fall back to fuzzy matches.
 
@@ -105,7 +117,7 @@ class QuestionRepository:
         query_text = (search or "").strip()
         page, per_page = self._normalize_pagination(page, per_page)
         if not query_text:
-            items, total = self.list_questions_by_category_page(category, page, per_page)
+            items, total = self.list_questions_by_category_page(category, page, per_page, user_id=user_id)
             return items, total, "none"
 
         terms = re.findall(r"[\w]+", query_text.casefold(), flags=re.UNICODE)
@@ -114,7 +126,7 @@ class QuestionRepository:
 
         base_query = (
             self.db.query(Question, QuestionStat)
-            .outerjoin(QuestionStat, Question.id == QuestionStat.question_id)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
             .filter(Question.parse_status == "approved")
         )
         exact_query = self._filter_question_category(base_query, category)
@@ -181,11 +193,11 @@ class QuestionRepository:
             )
         return items
 
-    def list_least_attempted_by_topic(self, topic_code: str, limit: int, category: str = "all"):
+    def list_least_attempted_by_topic(self, topic_code: str, limit: int, category: str = "all", user_id: int | None = None):
         """Prefer never-seen questions, then questions with the fewest attempts."""
         query = (
             self.db.query(Question)
-            .outerjoin(QuestionStat, Question.id == QuestionStat.question_id)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
             .filter(
                 Question.topic_code == topic_code,
                 Question.parse_status == "approved",
@@ -265,8 +277,12 @@ class QuestionRepository:
         self.db.commit()
         return True
 
-    def reset_history(self) -> int:
-        res = self.db.query(Question).update({Question.seen: 0})
+    def reset_history(self, user_id: int | None = None) -> int:
+        query = self.db.query(QuestionStat)
+        if user_id is None:
+            res = query.delete(synchronize_session=False)
+        else:
+            res = query.filter(QuestionStat.user_id == user_id).delete(synchronize_session=False)
         self.db.commit()
         return res
 
@@ -299,10 +315,10 @@ class QuestionRepository:
         self.db.commit()
         return res
 
-    def get_random_unseen(self, limit: int, category: str = "all"):
+    def get_random_unseen(self, limit: int, category: str = "all", user_id: int | None = None):
         query = (
             self.db.query(Question)
-            .outerjoin(QuestionStat, Question.id == QuestionStat.question_id)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
             .filter(Question.parse_status == 'approved')
         )
         query = self._filter_question_category(query, category)
@@ -323,21 +339,23 @@ class QuestionRepository:
             return query.filter(or_(attempts == 0, incorrect > 0))
         return query
 
-    def count_questions_by_category(self, category: str = "all", topic_code: str = None) -> int:
+    def count_questions_by_category(self, category: str = "all", topic_code: str = None, user_id: int | None = None) -> int:
         query = (
             self.db.query(Question.id)
-            .outerjoin(QuestionStat, Question.id == QuestionStat.question_id)
+            .outerjoin(QuestionStat, self._stats_join(user_id))
             .filter(Question.parse_status == "approved")
         )
         if topic_code:
             query = query.filter(Question.topic_code == topic_code)
         return self._filter_question_category(query, category).count()
 
-    def count_unattempted(self, topic_code: str = None) -> int:
-        return self.count_questions_by_category("unattempted", topic_code)
+    def count_unattempted(self, topic_code: str = None, user_id: int | None = None) -> int:
+        return self.count_questions_by_category("unattempted", topic_code, user_id=user_id)
 
-    def mark_questions_seen(self, ids: list):
+    def mark_questions_seen(self, ids: list, user_id: int | None = None):
         if not ids:
+            return 0
+        if user_id is not None:
             return 0
         res = self.db.query(Question).filter(Question.id.in_(ids)).update({Question.seen: 1}, synchronize_session=False)
         self.db.commit()
@@ -350,6 +368,7 @@ class QuestionRepository:
         percentage: float,
         duration_seconds: int,
         submission_id: str = None,
+        user_id: int | None = None,
     ) -> QuizAttempt:
         qa = QuizAttempt(
             score=score,
@@ -357,18 +376,19 @@ class QuestionRepository:
             percentage=percentage,
             duration_seconds=duration_seconds,
             submission_id=submission_id,
+            user_id=user_id,
         )
         self.db.add(qa)
         self.db.commit()
         self.db.refresh(qa)
         return qa
 
-    def get_quiz_attempt_by_submission_id(self, submission_id: str) -> QuizAttempt:
+    def get_quiz_attempt_by_submission_id(self, submission_id: str, user_id: int | None = None) -> QuizAttempt:
         if not submission_id:
             return None
         return (
             self.db.query(QuizAttempt)
-            .filter(QuizAttempt.submission_id == submission_id)
+            .filter(QuizAttempt.submission_id == submission_id, QuizAttempt.user_id == user_id)
             .one_or_none()
         )
 
@@ -379,16 +399,20 @@ class QuestionRepository:
         self.db.add(p)
         self.db.commit()
 
-    def get_quiz_attempt(self, attempt_id: int) -> QuizAttempt:
-        return self.db.query(QuizAttempt).filter(QuizAttempt.id == attempt_id).one_or_none()
+    def get_quiz_attempt(self, attempt_id: int, user_id: int | None = None) -> QuizAttempt:
+        return self.db.query(QuizAttempt).filter(QuizAttempt.id == attempt_id, QuizAttempt.user_id == user_id).one_or_none()
 
-    def get_question_stats(self, question_id: int) -> QuestionStat:
-        return self.db.query(QuestionStat).filter(QuestionStat.question_id == question_id).one_or_none()
+    def get_question_stats(self, question_id: int, user_id: int | None = None) -> QuestionStat:
+        return (
+            self.db.query(QuestionStat)
+            .filter(QuestionStat.question_id == question_id, QuestionStat.user_id == user_id)
+            .one_or_none()
+        )
 
-    def upsert_question_stat(self, question_id: int, seen_inc: int = 0, correct_inc: int = 0, incorrect_inc: int = 0):
-        qs = self.get_question_stats(question_id)
+    def upsert_question_stat(self, question_id: int, seen_inc: int = 0, correct_inc: int = 0, incorrect_inc: int = 0, user_id: int | None = None):
+        qs = self.get_question_stats(question_id, user_id=user_id)
         if not qs:
-            qs = QuestionStat(question_id=question_id, times_seen=seen_inc, times_correct=correct_inc, times_incorrect=incorrect_inc)
+            qs = QuestionStat(question_id=question_id, user_id=user_id, times_seen=seen_inc, times_correct=correct_inc, times_incorrect=incorrect_inc)
             self.db.add(qs)
         else:
             qs.times_seen = (qs.times_seen or 0) + seen_inc
@@ -399,22 +423,31 @@ class QuestionRepository:
         return qs
 
     # Bookmark operations
-    def create_bookmark(self, question_id: int) -> Bookmark:
-        existing = self.db.query(Bookmark).filter(Bookmark.question_id == question_id).one_or_none()
+    def create_bookmark(self, question_id: int, user_id: int | None = None) -> Bookmark:
+        existing = (
+            self.db.query(Bookmark)
+            .filter(Bookmark.question_id == question_id, Bookmark.user_id == user_id)
+            .one_or_none()
+        )
         if existing:
             return existing
-        b = Bookmark(question_id=question_id)
+        b = Bookmark(question_id=question_id, user_id=user_id)
         self.db.add(b)
         self.db.commit()
         self.db.refresh(b)
         return b
 
-    def list_bookmarks(self) -> List[Bookmark]:
-        return self.db.query(Bookmark).order_by(Bookmark.created_at.desc()).all()
+    def list_bookmarks(self, user_id: int | None = None) -> List[Bookmark]:
+        return (
+            self.db.query(Bookmark)
+            .filter(Bookmark.user_id == user_id)
+            .order_by(Bookmark.created_at.desc())
+            .all()
+        )
 
-    def list_bookmarks_paginated(self, page: int = 1, per_page: int = 20, q: str = None) -> Tuple[List[Bookmark], int]:
+    def list_bookmarks_paginated(self, page: int = 1, per_page: int = 20, q: str = None, user_id: int | None = None) -> Tuple[List[Bookmark], int]:
         """Return (bookmarks, total_count). Optionally filter by question text using `q`."""
-        query = self.db.query(Bookmark).order_by(Bookmark.created_at.desc())
+        query = self.db.query(Bookmark).filter(Bookmark.user_id == user_id).order_by(Bookmark.created_at.desc())
         if q:
             # join with questions to filter by question text
             query = query.join(Question, Bookmark.question_id == Question.id).filter(Question.question_text.ilike(f"%{q}%"))
@@ -423,8 +456,12 @@ class QuestionRepository:
         items = query.offset((page - 1) * per_page).limit(per_page).all()
         return items, total
 
-    def delete_bookmark(self, bookmark_id: int) -> bool:
-        b = self.db.query(Bookmark).filter(Bookmark.id == bookmark_id).one_or_none()
+    def delete_bookmark(self, bookmark_id: int, user_id: int | None = None) -> bool:
+        b = (
+            self.db.query(Bookmark)
+            .filter(Bookmark.id == bookmark_id, Bookmark.user_id == user_id)
+            .one_or_none()
+        )
         if not b:
             return False
         self.db.delete(b)
@@ -432,25 +469,36 @@ class QuestionRepository:
         return True
 
     # Statistics aggregation
-    def get_statistics(self) -> Dict[str, any]:
+    def get_statistics(self, user_id: int | None = None) -> Dict[str, any]:
         total_questions = self.db.query(func.count(Question.id)).scalar()
         approved_questions = self.db.query(func.count(Question.id)).filter(Question.parse_status == 'approved').scalar()
-        questions_seen = self.db.query(func.count(Question.id)).filter(Question.seen == 1).scalar()
-        questions_remaining = self.db.query(func.count(Question.id)).filter(Question.seen == 0, Question.parse_status == 'approved').scalar()
-        total_attempts = self.db.query(func.count(QuizAttempt.id)).scalar()
-        avg_score = self.db.query(func.avg(QuizAttempt.percentage)).scalar() or 0
-        best_score = self.db.query(func.max(QuizAttempt.percentage)).scalar() or 0
-        worst_score = self.db.query(func.min(QuizAttempt.percentage)).scalar() or 0
+        questions_seen = (
+            self.db.query(func.count(QuestionStat.id))
+            .join(Question, Question.id == QuestionStat.question_id)
+            .filter(
+                Question.parse_status == "approved",
+                QuestionStat.user_id == user_id,
+                QuestionStat.times_seen > 0,
+            )
+            .scalar()
+            or 0
+        )
+        questions_remaining = max(0, int(approved_questions or 0) - int(questions_seen or 0))
+        attempt_query = self.db.query(QuizAttempt).filter(QuizAttempt.user_id == user_id)
+        total_attempts = attempt_query.count()
+        avg_score = self.db.query(func.avg(QuizAttempt.percentage)).filter(QuizAttempt.user_id == user_id).scalar() or 0
+        best_score = self.db.query(func.max(QuizAttempt.percentage)).filter(QuizAttempt.user_id == user_id).scalar() or 0
+        worst_score = self.db.query(func.min(QuizAttempt.percentage)).filter(QuizAttempt.user_id == user_id).scalar() or 0
 
         # overall accuracy from question_stats
-        total_seen = self.db.query(func.sum(QuestionStat.times_seen)).scalar() or 0
-        total_correct = self.db.query(func.sum(QuestionStat.times_correct)).scalar() or 0
+        total_seen = self.db.query(func.sum(QuestionStat.times_seen)).filter(QuestionStat.user_id == user_id).scalar() or 0
+        total_correct = self.db.query(func.sum(QuestionStat.times_correct)).filter(QuestionStat.user_id == user_id).scalar() or 0
         accuracy = (total_correct / total_seen * 100) if total_seen > 0 else 0
 
         # topic-wise accuracy
         topic_rows = (
             self.db.query(Question.topic_code, func.sum(QuestionStat.times_correct).label('correct'), func.sum(QuestionStat.times_seen).label('seen'))
-            .join(QuestionStat, Question.id == QuestionStat.question_id, isouter=True)
+            .join(QuestionStat, self._stats_join(user_id), isouter=True)
             .group_by(Question.topic_code)
             .all()
         )
@@ -462,7 +510,7 @@ class QuestionRepository:
             topic_accuracy[topic_name] = (correct / seen * 100) if seen > 0 else 0
 
         status_counts = {
-            category: self.count_questions_by_category(category)
+            category: self.count_questions_by_category(category, user_id=user_id)
             for category in (
                 "attempted",
                 "unattempted",

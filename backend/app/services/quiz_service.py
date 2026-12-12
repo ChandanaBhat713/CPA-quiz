@@ -15,34 +15,35 @@ class QuizService:
     def _limit(count: int) -> int:
         return max(1, min(int(count or 10), 100))
 
-    def generate_topic_quiz(self, topic_code: str, count: int, category: str = "all") -> Dict:
+    def generate_topic_quiz(self, topic_code: str, count: int, category: str = "all", user_id: int | None = None) -> Dict:
         category = normalize_question_category(category)
         questions = self.repo.list_least_attempted_by_topic(
             topic_code,
             limit=self._limit(count),
             category=category,
+            user_id=user_id,
         )
         return {
             "questions": [self._question_to_dict(question) for question in questions],
             "count": len(questions),
-            "exhausted": self._is_exhausted(category, topic_code),
+            "exhausted": self._is_exhausted(category, topic_code, user_id=user_id),
             "category": category,
         }
 
-    def generate_random_quiz(self, count: int, category: str = "all") -> Dict:
+    def generate_random_quiz(self, count: int, category: str = "all", user_id: int | None = None) -> Dict:
         category = normalize_question_category(category)
-        questions = self.repo.get_random_unseen(limit=self._limit(count), category=category)
+        questions = self.repo.get_random_unseen(limit=self._limit(count), category=category, user_id=user_id)
         return {
             "questions": [self._question_to_dict(question) for question in questions],
             "count": len(questions),
-            "exhausted": self._is_exhausted(category),
+            "exhausted": self._is_exhausted(category, user_id=user_id),
             "category": category,
         }
 
-    def _is_exhausted(self, category: str, topic_code: str = None) -> bool:
+    def _is_exhausted(self, category: str, topic_code: str = None, user_id: int | None = None) -> bool:
         if category == "all":
-            return self.repo.count_unattempted(topic_code) == 0
-        return self.repo.count_questions_by_category(category, topic_code) == 0
+            return self.repo.count_unattempted(topic_code, user_id=user_id) == 0
+        return self.repo.count_questions_by_category(category, topic_code, user_id=user_id) == 0
 
     def _question_to_dict(self, question: Question) -> Dict:
         return {

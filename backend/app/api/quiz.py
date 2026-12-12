@@ -2,12 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.quiz_service import QuizService
+from app.auth import get_current_user
+from app.models.models import User
 import json
 from pydantic import BaseModel
 from typing import Dict, List, Literal
 from typing import Optional
 
-router = APIRouter(prefix="/api/quiz")
+router = APIRouter(prefix="/api/quiz", dependencies=[Depends(get_current_user)])
 
 QuizCategory = Literal["all", "attempted", "unattempted", "incorrect", "unattempted_or_incorrect"]
 
@@ -26,25 +28,28 @@ class QuizSubmitPayload(BaseModel):
     questions: List[Dict] | None = None
 
 @router.get("/topic/{topic_code}")
-def topic_quiz(topic_code: str, count: int = 10, category: QuizCategory = "all", db: Session = Depends(get_db)):
+def topic_quiz(topic_code: str, count: int = 10, category: QuizCategory = "all", db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    user_id = getattr(current_user, "id", None)
     svc = QuizService(db)
-    result = svc.generate_topic_quiz(topic_code, count, category)
+    result = svc.generate_topic_quiz(topic_code, count, category, user_id=user_id)
     # result: {questions, count, exhausted}
     return result
 
 @router.get("/random")
-def random_quiz(count: int = 10, category: QuizCategory = "all", db: Session = Depends(get_db)):
+def random_quiz(count: int = 10, category: QuizCategory = "all", db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    user_id = getattr(current_user, "id", None)
     svc = QuizService(db)
-    result = svc.generate_random_quiz(count, category)
+    result = svc.generate_random_quiz(count, category, user_id=user_id)
     return result
 
 @router.post("/submit")
-def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db)):
+def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuizService(db).repo
+    user_id = getattr(current_user, "id", None)
 
     # The client sends one stable id for a quiz submission. Returning the
     # original result makes retries safe and prevents duplicate attempts/stats.
-    existing = repo.get_quiz_attempt_by_submission_id(payload.submission_id)
+    existing = repo.get_quiz_attempt_by_submission_id(payload.submission_id, user_id=user_id)
     if existing:
         return {
             "attempt_id": existing.id,
@@ -61,9 +66,9 @@ def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db)):
             continue
         if q.correct_option and q.correct_option.upper() == ans.selected_option.upper():
             correct += 1
-            repo.upsert_question_stat(q.id, seen_inc=1, correct_inc=1)
+            repo.upsert_question_stat(q.id, seen_inc=1, correct_inc=1, user_id=user_id)
         else:
-            repo.upsert_question_stat(q.id, seen_inc=1, incorrect_inc=1)
+            repo.upsert_question_stat(q.id, seen_inc=1, incorrect_inc=1, user_id=user_id)
     percentage = (correct / total * 100) if total > 0 else 0
     # store payload (questions + answers) with attempt
     stored_payload = None
@@ -82,6 +87,7 @@ def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db)):
         percentage=percentage,
         duration_seconds=payload.duration_seconds,
         submission_id=payload.submission_id,
+        user_id=user_id,
     )
     # persist payload in separate table (non-fatal)
     try:
@@ -94,7 +100,7 @@ def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db)):
     try:
         ids = [ans.question_id for ans in payload.answers]
         if ids:
-            repo.mark_questions_seen(ids)
+            repo.mark_questions_seen(ids, user_id=user_id)
     except Exception:
         # non-fatal if marking fails
         pass
@@ -103,12 +109,18 @@ def submit_quiz(payload: QuizSubmitPayload, db: Session = Depends(get_db)):
 
 
 @router.get("/attempts")
-def list_attempts(db: Session = Depends(get_db)):
+def list_attempts(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuizService(db).repo
+    user_id = getattr(current_user, "id", None)
     from app.models.models import QuizAttempt, QuizAttemptPayload
     items = []
     try:
-        rows = repo.db.query(QuizAttempt).order_by(QuizAttempt.created_at.desc()).all()
+        rows = (
+            repo.db.query(QuizAttempt)
+            .filter(QuizAttempt.user_id == user_id)
+            .order_by(QuizAttempt.created_at.desc())
+            .all()
+        )
         for a in rows:
             try:
                 p = repo.db.query(QuizAttemptPayload).filter(QuizAttemptPayload.attempt_id == a.id).one_or_none()
@@ -130,9 +142,10 @@ def list_attempts(db: Session = Depends(get_db)):
     return {"items": items}
 
 @router.get("/review/{attempt_id}")
-def review_attempt(attempt_id: int, db: Session = Depends(get_db)):
+def review_attempt(attempt_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     repo = QuizService(db).repo
-    attempt = repo.get_quiz_attempt(attempt_id)
+    user_id = getattr(current_user, "id", None)
+    attempt = repo.get_quiz_attempt(attempt_id, user_id=user_id)
     if not attempt:
         raise HTTPException(status_code=404, detail="Attempt not found")
     # include parsed payload

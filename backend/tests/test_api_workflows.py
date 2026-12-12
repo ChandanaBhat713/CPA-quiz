@@ -9,10 +9,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.bookmarks import BookmarkCreate, create_bookmark, delete_bookmark, list_bookmarks
 from app.api.import_pdf import import_pdf
-from app.api.quiz import QuizSubmitPayload, SubmitAnswer, submit_quiz
+from app.api.quiz import QuizSubmitPayload, SubmitAnswer, list_attempts, submit_quiz
 from app.api.statistics import get_statistics
 from app.database import Base
-from app.models.models import Question, QuizAttempt
+from app.models.models import Question, QuizAttempt, User
 from app.repositories.question_repo import QuestionRepository
 from app.services.import_service import ImportService
 
@@ -105,6 +105,35 @@ def test_statistics_reflect_submitted_quiz(db):
     assert result["questions_remaining"] == 0
     assert result["total_attempts"] == 1
     assert result["accuracy_percent"] == 0
+
+
+def test_learning_data_is_scoped_to_the_authenticated_user(db):
+    from app.api.auth import Credentials, signup
+    from app.api.bookmarks import list_bookmarks
+
+    first_user = signup(Credentials(username="first-user", password="secure-pass-123"), db)["user"]
+    second_user = signup(Credentials(username="second-user", password="secure-pass-123"), db)["user"]
+    first = db.query(User).filter(User.id == first_user["id"]).one()
+    second = db.query(User).filter(User.id == second_user["id"]).one()
+    question = make_question(db)
+    payload = BookmarkCreate(question_id=question.id)
+
+    create_bookmark(payload, db, current_user=first)
+    listed_for_first = list_bookmarks(page=1, per_page=20, q=None, db=db, current_user=first)
+    listed_for_second = list_bookmarks(page=1, per_page=20, q=None, db=db, current_user=second)
+
+    submit_payload = QuizSubmitPayload(
+        submission_id="first-user-submission",
+        answers=[SubmitAnswer(question_id=question.id, selected_option="A")],
+    )
+    submit_quiz(submit_payload, db, current_user=first)
+    first_attempts = list_attempts(db, current_user=first)
+    second_attempts = list_attempts(db, current_user=second)
+
+    assert listed_for_first["total"] == 1
+    assert listed_for_second["total"] == 0
+    assert len(first_attempts["items"]) == 1
+    assert second_attempts["items"] == []
 
 
 def test_import_endpoint_rejects_non_pdf(db):

@@ -22,6 +22,9 @@ class ImportResult(BaseModel):
     topic: Optional[str] = None
     approved_questions: int = 0
     pending_questions: int = 0
+    invalid_questions: int = 0
+    import_id: Optional[int] = None
+    invalid_items: List[dict] = Field(default_factory=list)
 
 class Topic(BaseModel):
     code: str

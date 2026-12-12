@@ -13,6 +13,7 @@ import {
   type QuizCategory,
 } from "../utils/api";
 import { notify } from "../utils/toast";
+import { useAuth } from "../auth/AuthContext";
 
 const categoryOptions: Array<{ value: QuizCategory; label: string }> = [
   { value: "all", label: "All" },
@@ -26,6 +27,8 @@ const pageSizeOptions = [10, 20, 50, 100];
 
 export default function QuestionsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canDelete = user?.role === "admin";
   const [category, setCategory] = useState<QuizCategory>("all");
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -270,14 +273,16 @@ export default function QuestionsPage() {
                 <Play size={15} className="mr-2" />
                 {startingQuiz ? "Opening quiz…" : `Attempt selected${selectedQuestionIds.size ? ` (${selectedQuestionIds.size})` : ""}`}
               </Button>
-              <Button
-                onClick={() => void deleteSelected()}
-                disabled={!selectedQuestionIds.size || deleting || startingQuiz}
-                className="border-rose-500/30 bg-rose-500/15 text-rose-200 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Trash2 size={15} className="mr-2" />
-                {deleting ? "Deleting…" : `Delete selected${selectedQuestionIds.size ? ` (${selectedQuestionIds.size})` : ""}`}
-              </Button>
+              {canDelete ? (
+                <Button
+                  onClick={() => void deleteSelected()}
+                  disabled={!selectedQuestionIds.size || deleting || startingQuiz}
+                  className="border-rose-500/30 bg-rose-500/15 text-rose-200 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 size={15} className="mr-2" />
+                  {deleting ? "Deleting..." : `Delete selected${selectedQuestionIds.size ? ` (${selectedQuestionIds.size})` : ""}`}
+                </Button>
+              ) : null}
               <Button
                 onClick={() => navigate("/quiz/setup", { state: { quizTitle: `${categoryOptions.find((option) => option.value === category)?.label} questions`, category } })}
                 className="border-emerald-500/30 bg-emerald-500/15 text-emerald-200"

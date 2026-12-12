@@ -12,9 +12,11 @@ import {
   Search,
   Sun,
   Trophy,
+  UserCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 
 type Theme = "light" | "dark";
 
@@ -45,12 +47,20 @@ const navItems = [
 export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const darkMode = theme === "dark";
   const [toasts, setToasts] = useState<
     Array<{ id: number; message: string; tone: string }>
   >([]);
+  const roleNavItems = user?.role === "student"
+    ? navItems.filter((item) => item.to !== "/import")
+    : navItems;
+  const visibleNavItems = user?.role === "admin"
+    ? [...roleNavItems, { to: "/admin/users", label: "Manage users", icon: Trophy }]
+    : roleNavItems;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -79,6 +89,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setProfileOpen(false);
   }, [location.pathname]);
 
   const isActiveRoute = (path: string) =>
@@ -109,7 +120,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="mt-8 space-y-2">
-            {navItems.map(({ to, label, icon: Icon }) => {
+            {visibleNavItems.map(({ to, label, icon: Icon }) => {
               const active = isActiveRoute(to);
               return (
                 <Link
@@ -161,21 +172,55 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     Premium learning workspace
                   </p>
                   <h1 className="text-lg font-semibold">
-                    {navItems.find(
+                    {visibleNavItems.find(
                       (item) =>
                         isActiveRoute(item.to),
                     )?.label || "Dashboard"}
                   </h1>
                 </div>
               </div>
-              <Link
-                to="/questions"
-                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300 transition hover:border-emerald-400/50 hover:text-white"
-                aria-label="Search questions"
-              >
-                <Search size={14} />
-                <span>Search questions</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/questions"
+                  className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300 transition hover:border-emerald-400/50 hover:text-white"
+                  aria-label="Search questions"
+                >
+                  <Search size={14} />
+                  <span className="hidden sm:inline">Search questions</span>
+                </Link>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setProfileOpen((open) => !open)}
+                    className="rounded-full border border-white/10 p-2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                    aria-label="Open profile menu"
+                    aria-expanded={profileOpen}
+                    title="Profile"
+                  >
+                    <UserCircle size={19} />
+                  </button>
+                  {profileOpen ? (
+                    <div className="absolute right-0 top-12 z-50 w-56 rounded-2xl border border-white/10 bg-slate-900 p-4 text-left shadow-2xl shadow-black/30">
+                      <p className="font-semibold text-white">{user?.username}</p>
+                      <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">{user?.role}</p>
+                      <Link
+                        to="/account/security"
+                        onClick={() => setProfileOpen(false)}
+                        className="mt-4 block rounded-xl border border-white/10 px-3 py-2 text-sm text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-200"
+                      >
+                        Account security
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void logout()}
+                        className="mt-4 w-full rounded-xl border border-rose-400/30 px-3 py-2 text-sm text-rose-200 transition hover:bg-rose-500/10"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </header>
 

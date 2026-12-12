@@ -1,3 +1,5 @@
+import { clearAuthToken, getAuthToken, type CurrentUser } from "./auth";
+
 export type QuizOption = {
   id?: number;
   label?: string;
@@ -101,6 +103,42 @@ export type QuizSubmitResponse = {
   percentage: number;
 };
 
+export type ImportHistoryItem = {
+  id: number;
+  filename: string;
+  topic: string;
+  status: "processing" | "completed" | "failed";
+  total_questions: number;
+  approved_questions: number;
+  invalid_questions: number;
+  error_message?: string | null;
+  created_at: string;
+};
+
+export type InvalidImportItem = {
+  id: number;
+  question_text: string;
+  options: QuizOption[];
+  correct_option: string;
+  explanation?: string | null;
+  pdf_page?: number | null;
+  parse_error?: string | null;
+};
+
+export type ImportResult = {
+  questions_imported: number;
+  approved_questions: number;
+  pending_questions: number;
+  invalid_questions: number;
+  import_id?: number;
+  invalid_items: Array<{
+    question_text: string;
+    pdf_page?: number | null;
+    parse_error: string;
+  }>;
+  topic?: string;
+};
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 function apiUrl(path: string) {
@@ -109,6 +147,10 @@ function apiUrl(path: string) {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  const token = getAuthToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", "Bearer " + token);
+  }
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -121,6 +163,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthToken();
+      window.dispatchEvent(new Event("auth:expired"));
+    }
     let detail = "Request failed.";
     const rawBody = await response.text();
     try {
@@ -133,6 +179,95 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   return response.json() as Promise<T>;
+}
+
+export type AuthResponse = {
+  access_token: string;
+  token_type: string;
+  user: CurrentUser;
+};
+
+export function login(username: string, password: string): Promise<AuthResponse> {
+  return request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function signup(username: string, password: string, email?: string): Promise<AuthResponse> {
+  return request("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ username, password, email: email || undefined }),
+  });
+}
+
+export function fetchCurrentUser(): Promise<CurrentUser> {
+  return request("/api/auth/me");
+}
+
+export function logout(): Promise<{ detail: string }> {
+  return request("/api/auth/logout", { method: "POST" });
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
+  return request("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+export function revokeAllSessions(): Promise<{ detail: string }> {
+  return request("/api/auth/sessions/revoke-all", { method: "POST" });
+}
+
+export function deactivateAccount(password: string): Promise<{ detail: string }> {
+  return request("/api/auth/deactivate", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
+export function forgotPassword(username: string): Promise<{ detail: string; development_reset_token?: string }> {
+  return request("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+}
+
+export function resetPassword(token: string, newPassword: string): Promise<{ detail: string }> {
+  return request("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export function requestEmailVerification(): Promise<{ detail: string; development_verification_token?: string }> {
+  return request("/api/auth/email-verification/request", { method: "POST" });
+}
+
+export function confirmEmailVerification(token: string): Promise<{ detail: string }> {
+  return request("/api/auth/email-verification/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function fetchUsers(): Promise<{ items: CurrentUser[] }> {
+  return request("/api/auth/users");
+}
+
+export function updateUserRole(userId: number, role: "student" | "teacher"): Promise<CurrentUser> {
+  return request("/api/auth/users/" + userId + "/role", {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function updateUserStatus(userId: number, isActive: boolean): Promise<CurrentUser> {
+  return request("/api/auth/users/" + userId + "/status", {
+    method: "PATCH",
+    body: JSON.stringify({ is_active: isActive }),
+  });
 }
 
 export function fetchRandomQuiz(count = 10, category: QuizCategory = "all"): Promise<RandomQuizResponse> {
@@ -218,7 +353,15 @@ export function deleteBookmark(bookmarkId: number): Promise<{ detail: string }> 
   return request(`/api/bookmarks/${bookmarkId}`, { method: "DELETE" });
 }
 
-export function importPdf(file: File, topic = "ALL", approve = true) {
+export function fetchImportHistory(): Promise<{ items: ImportHistoryItem[] }> {
+  return request("/api/import/history");
+}
+
+export function fetchInvalidImportQuestions(importId: number): Promise<{ items: InvalidImportItem[] }> {
+  return request("/api/import/" + importId + "/invalid");
+}
+
+export function importPdf(file: File, topic = "ALL", approve = true): Promise<ImportResult> {
   const body = new FormData();
   body.append("file", file);
   body.append("topic", topic);
@@ -227,6 +370,13 @@ export function importPdf(file: File, topic = "ALL", approve = true) {
     questions_imported: number;
     approved_questions: number;
     pending_questions: number;
+    invalid_questions: number;
+    import_id?: number;
+    invalid_items: Array<{
+      question_text: string;
+      pdf_page?: number | null;
+      parse_error: string;
+    }>;
     topic?: string;
   }>("/api/import", {
     method: "POST",
